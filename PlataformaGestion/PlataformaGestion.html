@@ -2845,6 +2845,70 @@ Reglas:
      (un commit sin historial), para que el repositorio no crezca sin límite. Los demás
      archivos que existan en el repositorio se conservan.
    ========================================================================== */
+/* ==========================================================================
+   FUSIÓN POR REGISTRO (tres vías)
+   L = este equipo · R = GitHub · B = última versión que ambos compartieron (se guarda en este equipo).
+   - Igual en ambos: se queda. Nuevo en cualquiera: aparece. Cambiado en un solo lado: se toma ese cambio.
+   - Cambiado en ambos: se combina campo por campo; si es el mismo campo, gana este equipo.
+   - Eliminado en un lado y sin cambios en el otro: se elimina. Eliminado en uno y editado en el otro: se conserva.
+   - Todo lo que está en la papelera (de cualquiera de los dos) queda eliminado de su lista.
+   Sin B (primera fusión) se unen ambos lados sin perder nada.
+   ========================================================================== */
+const Mezcla = {
+  _c(v) { return JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, y) => (o[y] = x[y], o), {}) : x); },
+  igual(a, b) { return this._c(a) === this._c(b); },
+  /** Objeto campo por campo. */
+  campos(l, r, b, n) {
+    const out = {}, ks = new Set([...Object.keys(l || {}), ...Object.keys(r || {})]);
+    for (const k of ks) {
+      if (['__proto__', 'constructor', 'prototype'].includes(k)) continue;
+      const lv = l ? l[k] : undefined, rv = r ? r[k] : undefined;
+      if (this.igual(lv, rv)) { if (lv !== undefined) out[k] = lv; continue; }
+      if (lv === undefined && (!b || b[k] === undefined)) { out[k] = rv; continue; }       // campo nuevo en GitHub
+      if (b && this.igual(lv, b[k])) { if (rv !== undefined) out[k] = rv; if (n) n.remotos++; }   // sólo cambió en GitHub
+      else if (lv !== undefined) out[k] = lv;                                               // cambió aquí (o en ambos: gana este equipo)
+    }
+    return out;
+  },
+  /** Lista de registros con id. */
+  lista(L, R, B, n) {
+    const mapa = a => new Map((Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && x.id).map(x => [x.id, x]));
+    const ml = mapa(L), mr = mapa(R), mb = B ? mapa(B) : null, out = [];
+    for (const x of (Array.isArray(L) ? L : [])) {
+      if (!x || !x.id) { out.push(x); continue; }
+      const r = mr.get(x.id), b = mb && mb.get(x.id);
+      if (r) { if (this.igual(x, r)) out.push(x); else { out.push(this.campos(x, r, b, n)); if (n) n.combinados++; } }
+      else if (b && this.igual(x, b)) { if (n) n.eliminados++; }         // se eliminó en otro equipo y aquí no se tocó
+      else out.push(x);                                                    // nuevo aquí, o editado aquí: se conserva
+    }
+    for (const r of (Array.isArray(R) ? R : [])) {
+      if (!r || !r.id || ml.has(r.id)) continue;
+      const b = mb && mb.get(r.id);
+      if (b && this.igual(r, b)) continue;                                 // se eliminó aquí y en GitHub no se tocó
+      out.push(r); if (n) n.nuevos++;                                      // nuevo en GitHub, o editado allá: se conserva
+    }
+    return out;
+  },
+  /** Estado completo. Devuelve { estado, n: { nuevos, eliminados, combinados, remotos } }. */
+  unir(L, R, B) {
+    const n = { nuevos: 0, eliminados: 0, combinados: 0, remotos: 0 }, out = {};
+    for (const k of new Set([...Object.keys(L || {}), ...Object.keys(R || {})])) {
+      if (['__proto__', 'constructor', 'prototype'].includes(k)) continue;
+      const l = L ? L[k] : undefined, r = R ? R[k] : undefined, b = B ? B[k] : undefined;
+      if (Array.isArray(l) || Array.isArray(r)) out[k] = this.lista(l, r, b, n);
+      else if (k === 'ajustes') out[k] = this.campos(l, r, b, n);
+      else out[k] = this.igual(l, r) ? l : (B && this.igual(l, b) ? r : (l !== undefined ? l : r));
+    }
+    // Lo que está en la papelera queda eliminado de su lista (también lo que se fue con él)
+    for (const e of (Array.isArray(out.papelera) ? out.papelera : [])) {
+      const quita = (lista, id) => { if (Array.isArray(out[lista])) out[lista] = out[lista].filter(x => !(x && x.id === id)); };
+      if (e && e.obj && e.obj.id && e.lista) quita(e.lista, e.obj.id);
+      for (const r of (e && Array.isArray(e.rel) ? e.rel : [])) for (const o of (Array.isArray(r.objs) ? r.objs : [])) if (o && o.id) quita(r.lista, o.id);
+    }
+    return { estado: out, n };
+  }
+};
+
 const Sync = {
   API: 'https://api.github.com',
   cfg: null,            // { owner, repo, token, clave, sal, iter, commit, sucio, ultima }
@@ -2865,6 +2929,9 @@ const Sync = {
     if (this.activo()) this.estado = this.cfg.sucio ? 'pendiente' : 'aldia';
   },
   _guardarCfg() { return DB._op('kv', 'readwrite', s => this.cfg ? s.put(this.cfg, 'sync') : s.delete('sync')); },
+  /** Última versión compartida con GitHub (para la fusión). Sólo vive en este equipo; nunca se sube. */
+  async _base() { try { return (await DB._op('kv', 'readonly', s => s.get('syncBase'))) || null; } catch (e) { return null; } },
+  _ponBase(estado) { return DB._op('kv', 'readwrite', s => estado ? s.put(JSON.parse(JSON.stringify(estado)), 'syncBase') : s.delete('syncBase')).catch(() => {}); },
 
   /* ---------- Llamadas a GitHub ---------- */
   async _gh(metodo, ruta, cuerpo) {
@@ -2928,7 +2995,8 @@ const Sync = {
     if (!forzar && (m.datos || this.cfg.commit) && this._cambioDatos(m)) { const e = new Error('conflicto'); e.conflicto = true; throw e; }
     this.cfg.sucio = false;
     try {
-      const datos = await this._crearBlob({ app: 'NovaSync', v: 1, sal: this.cfg.sal, iter: this.cfg.iter, fecha: ahoraTxt(), ...(await this._cifrar(new TextEncoder().encode(JSON.stringify(S)))) });
+      const subido = JSON.parse(JSON.stringify(S));
+      const datos = await this._crearBlob({ app: 'NovaSync', v: 1, sal: this.cfg.sal, iter: this.cfg.iter, fecha: ahoraTxt(), ...(await this._cifrar(new TextEncoder().encode(JSON.stringify(subido)))) });
       const arbol = [...m.otros, { path: 'datos.json', mode: '100644', type: 'blob', sha: datos }];
       for (const [id, blob] of Img.blobs) {     // las imágenes que ya están en GitHub no se vuelven a subir
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) continue;
@@ -2941,14 +3009,19 @@ const Sync = {
       const ref = await this._gh('GET', `/git/ref/heads/${encodeURIComponent(m.rama)}`);
       if (this._sha(ref && ref.object && ref.object.sha) !== m.commit) { this.cfg.sucio = true; return false; }
       await this._gh('PATCH', `/git/refs/heads/${encodeURIComponent(m.rama)}`, { sha: c.sha, force: true });
-      this.cfg.commit = c.sha; this.cfg.datos = datos; this.cfg.auto = false; this.cfg.ultima = ahoraTxt();
+      this.cfg.commit = c.sha; this.cfg.datos = datos; this.cfg.auto = false; this.cfg.ultima = ahoraTxt(); await this._ponBase(subido);
       return true;
     } catch (e) { this.cfg.sucio = true; throw e; }
     finally { await this._guardarCfg(); }
   },
 
   /* ---------- Traer (GitHub → este equipo) ---------- */
-  async traer() {
+  /**
+   * Trae lo de GitHub. combinar = true (lo normal): se fusiona registro por registro con lo de este equipo.
+   * combinar = false: lo de este equipo se reemplaza (sólo cuando el usuario lo elige expresamente).
+   * Devuelve true si después de combinar hay algo de este equipo que todavía falta subir.
+   */
+  async traer(combinar = false, base = undefined) {
     const m = await this._remoto();
     if (!m.datos) throw new Error('El repositorio todavía no tiene datos de Nova.');
     const f = await this._leerBlob(m.datos);
@@ -2961,11 +3034,23 @@ const Sync = {
       if (!/^image\/(png|jpeg|gif|webp|bmp|avif|svg\+xml)$/.test(String(j.tipo))) continue;
       const blob = new Blob([await this._descifrar(j)], { type: j.tipo }); await DB.imgPoner(id, blob); Img._reg(id, blob);
     }
-    for (const id of [...Img.blobs.keys()]) if (!m.imgs[id]) await Img.quitar(id);
+    const R = fusionar(estado);   // fusionar() sanea lo recibido
+    let nuevo = R, falta = false, n = null;
+    if (combinar) {
+      const B = base === undefined ? await this._base() : base, u = Mezcla.unir(S, R, B ? fusionar(B) : null);
+      nuevo = fusionar(u.estado); n = u.n; falta = !Mezcla.igual(nuevo, R);
+    }
+    // Imágenes: se quitan sólo las que ya no usa ningún registro (ni la papelera)
+    const usadas = Papelera._imagenes(nuevo);
+    for (const id of [...Img.blobs.keys()]) if (!m.imgs[id] && !usadas.has(id)) await Img.quitar(id);
     this._silencio = true;
-    try { S = fusionar(estado); Boveda.cerrar(); await DB.escribirEstado(S); } finally { this._silencio = false; }   // fusionar() sanea lo recibido
-    this.cfg.commit = m.commit; this.cfg.datos = m.datos; this.cfg.sucio = false; this.cfg.auto = false; this.cfg.ultima = ahoraTxt(); await this._guardarCfg();
+    const privAbierta = Boveda.abierta() && Mezcla.igual(S.boveda, nuevo.boveda);
+    try { S = nuevo; if (!privAbierta) Boveda.cerrar(); await DB.escribirEstado(S); } finally { this._silencio = false; }
+    this.cfg.commit = m.commit; this.cfg.datos = m.datos; this.cfg.sucio = falta; this.cfg.auto = false; this.cfg.ultima = ahoraTxt(); await this._guardarCfg();
+    await this._ponBase(R);   // lo que ya está en GitHub es la nueva versión compartida
+    this.ultimaFusion = n;
     aplicarTema(); if (!$('#modal').classList.contains('on')) App.pintar();
+    return falta;
   },
 
   /* ---------- Ciclo automático ---------- */
@@ -2983,10 +3068,19 @@ const Sync = {
     if (!navigator.onLine) { this._pon(this.cfg.sucio ? 'pendiente' : 'aldia', 'Sin conexión a internet.'); return; }
     this._ocupado = true; clearTimeout(this._t); this._pon('trabajando');
     try {
-      const m = await this._remoto(), cambioRemoto = this._cambioDatos(m);
-      if (cambioRemoto && this.cfg.sucio) { this._pon('conflicto', 'Hay cambios en este equipo y también en GitHub.'); return; }
-      if (cambioRemoto) await this.traer(); else if (this.cfg.sucio || this.cfg.auto || !m.datos) await this.subir(false);
-      this._pon(this.cfg.sucio ? 'pendiente' : 'aldia'); if (manual) toast('Sincronización completa');
+      let combinado = null;
+      for (let intento = 1; intento <= 3; intento++) {
+        const m = await this._remoto();
+        // Lo de GitHub cambió: se trae y se combina con lo de este equipo (nunca se reemplaza)
+        if (this._cambioDatos(m)) { const falta = await this.traer(true); combinado = this.ultimaFusion; if (!falta) break; }
+        else if (!(this.cfg.sucio || this.cfg.auto || !m.datos)) break;
+        try { await this.subir(false); break; }
+        catch (e) { if (!e.conflicto || intento === 3) throw e; }   // llegó otra versión mientras subía: se vuelve a combinar
+      }
+      this._pon(this.cfg.sucio ? 'pendiente' : 'aldia');
+      const c = combinado, nc = c ? c.nuevos + c.combinados + c.eliminados : 0;
+      if (nc) toast(`Sincronizado: se combinaron los cambios de otro equipo con los de este (${c.nuevos} nuevo(s), ${c.combinados} actualizado(s), ${c.eliminados} eliminado(s))`);
+      else if (manual) toast('Sincronización completa');
     } catch (e) {
       if (e.conflicto) this._pon('conflicto', 'Hay cambios en este equipo y también en GitHub.');
       else { console.error(e); this._pon('error', e.message); if (manual) toast(e.message, 'err'); }
@@ -2995,7 +3089,11 @@ const Sync = {
   /** Resuelve un conflicto conservando un lado. */
   async resolver(lado) {
     if (this._ocupado) return; this._ocupado = true; this._pon('trabajando');
-    try { if (lado === 'github') await this.traer(); else await this.subir(true); this._pon('aldia'); toast(lado === 'github' ? 'Se trajo la versión de GitHub' : 'Se subió la versión de este equipo'); }
+    try {
+      if (lado === 'combinar') { if (await this.traer(true)) await this.subir(false); }
+      else if (lado === 'github') await this.traer(false); else await this.subir(true);
+      this._pon(this.cfg.sucio ? 'pendiente' : 'aldia'); toast({ combinar: 'Se combinó lo de GitHub con lo de este equipo', github: 'Se trajo la versión de GitHub', equipo: 'Se subió la versión de este equipo' }[lado] || 'Listo');
+    }
     catch (e) { console.error(e); this._pon('error', e.message); toast(e.message, 'err'); }
     finally { this._ocupado = false; App.pintar(); }
   },
@@ -3025,7 +3123,9 @@ const Sync = {
         if (this.hayDatos() && !modo) {   // hay información en ambos lados: el usuario decide
           this._previo = v; this.cfg = anterior; this._ocupado = false; this._pon(anterior ? this.estado : 'apagado'); this._elegir(); return;
         }
-        if (modo === 'equipo') await this.subir(true); else await this.traer();
+        if (modo === 'equipo') await this.subir(true);
+        else if (modo === 'combinar') { if (await this.traer(true, null)) await this.subir(false); }   // sin versión compartida: se unen ambos lados
+        else await this.traer(false);
       } else {         // repositorio nuevo: se crea la clave y se sube lo de este equipo
         const sal = crypto.getRandomValues(new Uint8Array(16)); this.cfg.sal = b64(sal);
         this.cfg.clave = await Boveda._derivar(v.pass, sal, this.cfg.iter);
@@ -3037,14 +3137,15 @@ const Sync = {
   },
   _elegir() {
     Modal.abrir(`<div class="form"><h2>Hay información en los dos lados</h2><div class="campos" style="display:block">
-      <p>Este equipo ya tiene datos y el repositorio de GitHub también. Elige cuál conservar; <b>el otro se reemplaza</b>.</p>
-      <p class="d" style="margin-top:8px">Si dudas, cancela y descarga antes un respaldo en Ajustes → Datos.</p></div>
+      <p>Este equipo ya tiene datos y el repositorio de GitHub también.</p>
+      <p style="margin-top:8px"><b>Combinar (recomendado):</b> se juntan los registros de ambos lados sin perder ninguno; lo que esté en la papelera de cualquiera de los dos queda eliminado.</p>
+      <p class="d" style="margin-top:8px">Las otras dos opciones <b>reemplazan</b> un lado con el otro. Si dudas, cancela y descarga antes un respaldo en Ajustes → Datos.</p></div>
       <div class="acciones"><button class="btn" onclick="Sync._previo=null;Modal.cerrar()">Cancelar</button><span class="esp"></span>
-      <button class="btn" onclick="Modal.cerrar();Sync.conectar('equipo')">Conservar lo de este equipo</button><button class="btn pri" onclick="Modal.cerrar();Sync.conectar('github')">Conservar lo de GitHub</button></div></div>`, 600);
+      <button class="btn" onclick="Modal.cerrar();Sync.conectar('equipo')">Reemplazar GitHub con este equipo</button><button class="btn" onclick="Modal.cerrar();Sync.conectar('github')">Reemplazar este equipo con GitHub</button><button class="btn pri" onclick="Modal.cerrar();Sync.conectar('combinar')">Combinar</button></div></div>`, 720);
   },
   desconectar() {
     confirmar('Este equipo dejará de sincronizarse y se borrarán de aquí el token y la clave. Tus datos locales y los de GitHub no se tocan. ¿Continuar?', async () => {
-      clearTimeout(this._t); this.cfg = null; await this._guardarCfg(); this._pon('apagado'); App.pintar(); toast('Sincronización desactivada en este equipo');
+      clearTimeout(this._t); this.cfg = null; await this._guardarCfg(); await this._ponBase(null); this._pon('apagado'); App.pintar(); toast('Sincronización desactivada en este equipo');
     }, 'Desconectar');
   },
 
@@ -3072,11 +3173,11 @@ const Sync = {
         <div class="reng"><label>Repositorio</label><b>${esc(c.owner)}/${esc(c.repo)}</b><span class="d">privado · contenido cifrado</span></div>
         <div class="reng"><label>Estado</label><b class="${color}">${esc(this.texto())}</b>${this.detalle ? `<span class="d">${esc(this.detalle)}</span>` : ''}</div>
         <div class="reng"><label>Última sincronización</label><span>${esc(c.ultima || 'Aún no')}</span></div>
-        ${this.estado === 'conflicto' ? `<div class="reng"><label>Resolver conflicto</label><button class="btn" onclick="Sync.resolver('github')">Conservar lo de GitHub</button><button class="btn" onclick="Sync.resolver('equipo')">Conservar lo de este equipo</button><span class="d">El otro lado se reemplaza. Si dudas, descarga antes un respaldo.</span></div>` : ''}
+        ${this.estado === 'conflicto' ? `<div class="reng"><label>Resolver conflicto</label><button class="btn pri" onclick="Sync.resolver('combinar')">Combinar ambos</button><button class="btn" onclick="Sync.resolver('github')">Conservar lo de GitHub</button><button class="btn" onclick="Sync.resolver('equipo')">Conservar lo de este equipo</button><span class="d">El otro lado se reemplaza. Si dudas, descarga antes un respaldo.</span></div>` : ''}
         <div class="reng"><label>Acciones</label><button class="btn pri" onclick="Sync.sincronizar(true)" ${this.estado === 'trabajando' ? 'disabled' : ''}>Sincronizar ahora</button><button class="btn peligro" onclick="Sync.desconectar()">Desconectar este equipo</button></div></div></section>
       <section class="blq"><h3>Cómo funciona</h3><div class="cu d">
         <p>• Al abrir la plataforma se revisa si hay una versión más nueva en GitHub y se trae. Tus cambios se suben solos unos 90 segundos después de dejar de editar, y cada 5 minutos se vuelve a revisar.</p>
-        <p>• Si editas en dos equipos sin sincronizar, aparece un <b>conflicto</b> y tú eliges qué versión conservar.</p>
+        <p>• Si editas en dos equipos, al sincronizar se <b>combinan</b> registro por registro: lo nuevo de ambos aparece, lo cambiado se actualiza (si cambiaste el mismo dato en los dos, gana el equipo que sincroniza) y lo que enviaste a la papelera en cualquiera de los dos queda eliminado.</p>
         <p>• El repositorio guarda una sola versión (sin historial). Para conservar copias anteriores usa el respaldo .json.</p>
         ${this._avisoOrigen()}</div></section>`;
   }

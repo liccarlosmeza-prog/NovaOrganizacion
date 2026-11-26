@@ -492,3 +492,43 @@ Sin hallazgos críticos, altos ni medios.
 | Fecha | Cambio | Validación automática | Pasada adversarial |
 |---|---|---|---|
 | 2026-11-17 | v0.12.1 — fondo sincronizado sin conflictos falsos | APTO | Sin ejecución de código; 0 conexiones externas |
+
+## 21. Sincronización con fusión por registro (v0.13)
+
+**Problema reportado:** al sincronizar, lo capturado en un equipo (proyectos, notas, actividades) se perdía: cuando GitHub tenía una versión más nueva se **reemplazaba** lo local, y si había cambios en ambos lados había que elegir un lado y el otro se descartaba.
+
+**Corrección:** fusión en tres vías (`Mezcla` en `src/055-sincronizacion.js`) entre este equipo (L), GitHub (R) y la última versión compartida (B):
+- Igual → se queda; nuevo en cualquiera → aparece; cambiado en un lado → se toma; cambiado en ambos → campo por campo (mismo campo: gana el equipo que sincroniza).
+- Eliminado en un lado sin cambios en el otro → se elimina; eliminado en uno y editado en otro → se conserva; lo que está en la papelera de cualquiera → eliminado (y restaurable).
+- Al conectar un equipo con datos propios, la opción recomendada es **Combinar** (antes sólo había «conservar uno y reemplazar el otro»; esas opciones siguen, con su nombre explícito).
+
+### Conexiones externas
+Sin cambios: sólo `https://api.github.com`, ya autorizada. CSP sin cambios.
+
+### Controles
+| Riesgo | Control |
+|---|---|
+| Datos de GitHub alterados que pasen a la fusión | Se descifran con AES-GCM (un archivo alterado se rechaza) y pasan por `fusionar()`/`sanear()` **antes** de combinarse; el resultado vuelve a pasar por `fusionar()` |
+| Contaminación del prototipo en la fusión | `Mezcla` ignora `__proto__`, `constructor` y `prototype`. Probado |
+| Versión compartida (B) | Se guarda sólo en este equipo (IndexedDB, `syncBase`), nunca se sube ni entra en respaldos o exportaciones; se borra al desconectar. Contiene lo mismo que los datos locales (no incluye el token ni la clave) |
+| Imágenes | Sólo se quitan las que ya no usa ningún registro ni la papelera después de combinar |
+| Notas privadas | Se combinan cifradas (no se descifran para combinar) |
+
+### Hallazgos
+| ID | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| H-21.1 | Alto (pérdida de datos) | La sincronización reemplazaba lo local con la versión de GitHub o hacía elegir un lado | **Corregido** con la fusión por registro |
+| H-21.2 | Informativo | Si el mismo campo de un mismo registro se cambia en dos equipos, gana el que sincroniza (no se conservan ambas versiones de ese campo) | Aceptado; lo demás del registro se combina |
+
+### Pruebas
+- `node pruebas/fusion.js` (nueva, GitHub simulado): tableta sin internet captura proyecto, nota y actividad, edita y elimina; la computadora captura, edita otro campo de la misma actividad, edita una nota y elimina un proyecto; al sincronizar ambos equipos quedan con **todo** (altas de los dos, actividad con los cambios de ambos, eliminaciones de los dos en la papelera); restaurar y eliminar se propagan; casos directos del motor. **Correcto**.
+- `sincronizacion.js` (el caso que antes era conflicto ahora combina; conectar con datos en ambos lados ofrece Combinar), `fondo-sync.js`, `noticias.js`, `papelera.js`, `ambitos.js` y `ataque.js`: ver resultado en la entrega.
+
+### Recomendación
+| # | Recomendación |
+|---|---|
+| R-21 | Lo que se perdió antes de esta versión no se puede recuperar automáticamente; si tienes un respaldo .json anterior, impórtalo y la fusión lo combinará con lo actual |
+
+| Fecha | Cambio | Validación automática | Pasada adversarial |
+|---|---|---|---|
+| 2026-11-26 | v0.13 — sincronización con fusión por registro (sin reemplazos ni conflictos) | APTO | Sin ejecución de código; 0 conexiones externas |

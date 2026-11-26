@@ -55,11 +55,11 @@ async function api(route) {
   // Celular (C): equipo nuevo el martes
   const C = await equipo(martes); await conectar(C);
   R.C = await C.evaluate(() => ({ estado: Sync.estado, seVe: !!Img.url(S.ajustes.fondoImg) && /blob:/.test(getComputedStyle(document.querySelector('#fondo')).backgroundImage) }));
-  // Un cambio REAL en ambos lados sigue siendo conflicto (no se pierde nada sin preguntar)
+  // Un cambio REAL en ambos lados se combina (no se pierde nada)
   await A.evaluate(async () => { poner('notas', { id: uid(), titulo: 'Nota real de A', texto: '', proyecto: '', creado: '', actualizado: '' }); await new Promise(r => setTimeout(r, 400)); await Sync.sincronizar(); });
   await B.evaluate(async () => { poner('notas', { id: uid(), titulo: 'Nota real de B', texto: '', proyecto: '', creado: '', actualizado: '' }); await new Promise(r => setTimeout(r, 400)); await Sync.sincronizar(); });
-  R.conflictoReal = await B.evaluate(() => Sync.estado);
+  R.cambioRealCombinado = await B.evaluate(() => Sync.estado === 'aldia' && S.notas.some(n => n.titulo === 'Nota real de A') && S.notas.some(n => n.titulo === 'Nota real de B'));
   R.errores = errs;
-  R.TODO_OK = R.B_inicial.estado === 'aldia' && R.A_subio.estado === 'aldia' && !!R.A_subio.fondo && R.B_martes.estado === 'aldia' && R.B_martes.fondoIgual && R.B_martes.seVe && R.C.estado === 'aldia' && R.C.seVe && R.conflictoReal === 'conflicto' && !errs.length;
+  R.TODO_OK = R.B_inicial.estado === 'aldia' && R.A_subio.estado === 'aldia' && !!R.A_subio.fondo && R.B_martes.estado === 'aldia' && R.B_martes.fondoIgual && R.B_martes.seVe && R.C.estado === 'aldia' && R.C.seVe && R.cambioRealCombinado && !errs.length;
   console.log(JSON.stringify(R, null, 1)); console.log(R.TODO_OK ? '\nRESULTADO: CORRECTO' : '\nRESULTADO: CON FALLAS'); await b.close(); process.exit(R.TODO_OK ? 0 : 1);
 })();

@@ -54,25 +54,28 @@ const datosBlob = () => { const e = G.trees[G.commits[G.ref].tree].find(x => x.p
   // --- Conflicto: ambos editan; A sube primero; B detecta y conserva GitHub ---
   await A.evaluate(async () => { poner('notas', { id: uid(), titulo: 'Nota de A', texto: '', proyecto: '', etiquetas: '', creado: '', actualizado: '' }); await new Promise(r => setTimeout(r, 400)); await Sync.sincronizar(); });
   await B.evaluate(async () => { poner('notas', { id: uid(), titulo: 'Nota de B', texto: '', proyecto: '', etiquetas: '', creado: '', actualizado: '' }); await new Promise(r => setTimeout(r, 400)); await Sync.sincronizar(); });
-  R.conflicto = await B.evaluate(() => ({ estado: Sync.estado, localIntacto: S.notas.some(n => n.titulo === 'Nota de B') && !S.notas.some(n => n.titulo === 'Nota de A') }));
-  await B.evaluate(() => Sync.resolver('github'));
-  R.conflicto_resuelto = await B.evaluate(() => ({ estado: Sync.estado, deA: S.notas.some(n => n.titulo === 'Nota de A'), deB: S.notas.some(n => n.titulo === 'Nota de B') }));
+  // Antes: conflicto y había que elegir un lado. Ahora: se combinan los dos y no se pierde nada
+  R.combinacion = await B.evaluate(() => ({ estado: Sync.estado, deA: S.notas.some(n => n.titulo === 'Nota de A'), deB: S.notas.some(n => n.titulo === 'Nota de B') }));
+  await A.evaluate(() => Sync.sincronizar());
+  R.combinacion_en_A = await A.evaluate(() => ({ estado: Sync.estado, deA: S.notas.some(n => n.titulo === 'Nota de A'), deB: S.notas.some(n => n.titulo === 'Nota de B') }));
   // --- A recarga: sigue conectado sin pedir contraseña ---
   await A.reload(); await A.waitForSelector('.cab'); await A.waitForFunction(() => !Sync._ocupado); await A.waitForTimeout(300);
   R.A_recarga = await A.evaluate(() => ({ activo: Sync.activo(), estado: Sync.estado, pie: document.querySelector('.lat .pie').textContent.trim(), claveNoExtraible: Sync.cfg.clave.extractable === false }));
   // --- Archivo alterado en GitHub: se rechaza y lo local no cambia ---
   const eD = G.trees[G.commits[G.ref].tree].find(x => x.path === 'datos.json'), bueno = G.blobs[eD.sha], j = JSON.parse(bueno);
-  j.ct = j.ct.slice(0, 40) + (j.ct[40] === 'A' ? 'B' : 'A') + j.ct.slice(41); G.blobs[eD.sha] = JSON.stringify(j); const refBueno = G.ref; G.ref = (() => { const s = sha('c'); G.commits[s] = G.commits[refBueno]; return s; })();
+  // Como en GitHub real, el contenido alterado tiene otro identificador (blob, árbol y commit nuevos)
+  j.ct = j.ct.slice(0, 40) + (j.ct[40] === 'A' ? 'B' : 'A') + j.ct.slice(41); const refBueno = G.ref;
+  G.ref = (() => { const bs = sha('alterado'); G.blobs[bs] = JSON.stringify(j); const ts = sha('t'); G.trees[ts] = G.trees[G.commits[refBueno].tree].map(e => e.path === 'datos.json' ? { ...e, sha: bs } : e); const s = sha('c'); G.commits[s] = { tree: ts, parents: [] }; return s; })();
   R.alterado = await A.evaluate(async () => { const n = S.proyectos.length; await Sync.sincronizar(); return { estado: Sync.estado, detalle: Sync.detalle.slice(0, 60), localIntacto: S.proyectos.length === n }; });
-  G.blobs[eD.sha] = bueno; G.ref = refBueno;
+  G.ref = refBueno;
   // --- Token inválido y repositorio público ---
   G.auth401 = true; R.token_invalido = await A.evaluate(async () => { await Sync.sincronizar(); return Sync.estado + ': ' + Sync.detalle; }); G.auth401 = false;
   G.private = false; R.repo_publico = await A.evaluate(async () => { S.ajustes.usuario = 'x'; guardar(); await new Promise(r => setTimeout(r, 400)); const antes = Sync.cfg.commit; await Sync.sincronizar(); return { estado: Sync.estado, detalle: Sync.detalle.slice(0, 44), noSubio: Sync.cfg.commit === antes }; }); G.private = true;
   // --- Equipo C con datos propios: debe preguntar qué conservar ---
   const C = await equipo(); await C.evaluate(() => { poner('proyectos', { id: uid(), nombre: 'Sólo en C', ambito: 'Trabajo', estatus: idInicial(), prioridad: '3' }); });
   await conectarUI(C); R.C_pregunta = await C.evaluate(() => document.querySelector('#modal').classList.contains('on') && /dos lados/.test(document.querySelector('#modal h2').textContent));
-  await C.click('text=Conservar lo de GitHub'); await C.waitForFunction(() => Sync.activo() && !Sync._ocupado); await C.waitForTimeout(300);
-  R.C_tras_elegir = await C.evaluate(() => ({ estado: Sync.estado, soloC: S.proyectos.some(p => p.nombre === 'Sólo en C'), proyectos: S.proyectos.length }));
+  await C.click('#modal .btn.pri:has-text("Combinar")'); await C.waitForFunction(() => Sync.activo() && !Sync._ocupado); await C.waitForTimeout(300);
+  R.C_combinar = await C.evaluate(() => ({ estado: Sync.estado, soloC: S.proyectos.some(p => p.nombre === 'Sólo en C'), deA: S.notas.some(n => n.titulo === 'Nota de A'), proyectos: S.proyectos.length }));
   // --- Desconectar borra token y clave del equipo ---
   await C.evaluate(() => Sync.desconectar()); await C.click('#confirma .btn.peligro'); await C.waitForTimeout(300);
   R.desconecta = await C.evaluate(async () => ({ activo: Sync.activo(), guardado: await DB._op('kv', 'readonly', s => s.get('sync')) || null }));

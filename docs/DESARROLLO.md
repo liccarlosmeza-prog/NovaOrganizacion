@@ -386,3 +386,6 @@ Reentrenar Tesseract no es viable con pocas fotos (requiere miles de renglones e
 | Canal de tinta + umbral global | 46 % | 0 % | 0 % | 0 % |
 
 Se adoptó probar las dos mejores y elegir por **número de palabras legibles** (≥ 3 letras con confianza ≥ 75), que resultó mejor selector que la confianza promedio. Encima se agregó el diccionario de correcciones aprendidas (pizarrón: 58 % → 71 % al releer).
+
+## Sincronización con fusión (v0.13)
+`Mezcla.unir(local, github, base)` en `src/055-sincronizacion.js`: fusión en tres vías por `id` y campo por campo; la papelera manda (lo que está en ella se quita de su lista). La base (`syncBase` en IndexedDB) es la última versión compartida con GitHub; se actualiza al subir y al traer. `Sync.traer(true)` combina; `traer(false)` reemplaza (sólo si el usuario lo elige). Pruebas: `pruebas/fusion.js`.

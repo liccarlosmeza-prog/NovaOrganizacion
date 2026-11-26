@@ -1,4 +1,4 @@
-# Nova Organización — prueba v0.12.1
+# Nova Organización — prueba v0.13
 
 > *Evolución sin límites.*
 
@@ -58,6 +58,11 @@ Para actualizar después: `git pull` dentro de la carpeta.
 - **Carga masiva en cada pantalla**: botón *Carga masiva* con el layout de columnas, **plantilla CSV con ejemplos** y validación antes de guardar. En Ajustes → Datos se descargan todas las plantillas en un ZIP.
 - **Historial de estatus**: cada cambio de estatus de proyectos, actividades y actividades escolares queda registrado con fecha y hora (botón *Historial*, pestaña en el proyecto, dentro del formulario del registro y en la exportación CSV).
 - **Formularios sin desplazamiento**: los botones Guardar / Cancelar quedan siempre visibles; sólo se desplaza el contenido.
+
+### Novedades de la v0.13 (sincronización que combina)
+- Al sincronizar ya **no se reemplaza** lo que capturaste en el equipo: se trae lo de GitHub y se **combina registro por registro**. Lo nuevo de ambos lados aparece, lo cambiado se actualiza (si cambiaste el mismo dato en dos equipos, gana el equipo que sincroniza) y lo que enviaste a la papelera en cualquiera queda eliminado (se puede restaurar 7 días).
+- Ya no aparece «Conflicto de sincronización» por editar en dos equipos.
+- Al conectar un equipo nuevo que ya tiene datos, elige **Combinar** (recomendado).
 
 ### Novedades de la v0.12.1
 - La imagen de fondo (y cualquier ajuste) que cambias en un equipo llega a los demás sin «Conflicto de sincronización». Antes, la frase del día y otros cambios automáticos al abrir la tableta o el celular provocaban un conflicto falso.
