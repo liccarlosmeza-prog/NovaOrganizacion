@@ -47,6 +47,7 @@ const SIMULADOR = () => {
   await p.click('.nt .dict.area .mic'); await p.evaluate(() => window.__habla(['idea para el proyecto'])); await p.click('.nt .dict.area .mic'); await p.waitForTimeout(100);
   R.notaGuardada = await p.evaluate(() => (Notas.actual() || {}).texto === 'idea para el proyecto');
   R.editorLleno = await p.evaluate(() => document.querySelector('.nt textarea').getBoundingClientRect().height > 200);
+  R.unMicPorNota = await p.evaluate(() => document.querySelectorAll('.nt .mic').length === 1 && !document.querySelector('.nt input.tit').closest('.dict'));
   // 5. Texto con HTML: entra como texto, no se ejecuta
   await p.click('.nt .dict.area .mic'); await p.evaluate(() => { window.__x = 0; window.__habla(['<img src=x onerror=window.__x=1>']); }); await p.click('.nt .dict.area .mic'); await p.waitForTimeout(200);
   R.htmlComoTexto = await p.evaluate(() => window.__x === 0 && !document.querySelector('#pral img[src="x"]') && /<img src=x/.test(Notas.actual().texto));
@@ -58,6 +59,6 @@ const SIMULADOR = () => {
   const p2 = await c2.newPage(); await p2.goto(APP); await p2.waitForSelector('.cab');
   R.sinSoporte = await p2.evaluate(() => { Act.nueva(); const sin = !document.querySelector('.mic'); Modal.cerrar(); UI.aj.tab = 'seguridad'; location.hash = '#/ajustes'; App.ruta(); return sin && /Windows \+ H/.test(document.querySelector('#pral').textContent); });
   R.externas = ext; R.errores = errs;
-  R.TODO_OK = R.micEnFormulario && R.sinMicEnNumeros && R.pidePermiso && R.escucha && R.formularioSigue && R.textoOk && R.reanuda && R.textoReanudado && R.errorVisible && R.enCursor && R.notaGuardada && R.editorLleno && R.htmlComoTexto && R.ajustes && R.desactivado && R.sinSoporte && !ext.length && !errs.length;
+  R.TODO_OK = R.micEnFormulario && R.sinMicEnNumeros && R.pidePermiso && R.escucha && R.formularioSigue && R.textoOk && R.reanuda && R.textoReanudado && R.errorVisible && R.enCursor && R.notaGuardada && R.editorLleno && R.unMicPorNota && R.htmlComoTexto && R.ajustes && R.desactivado && R.sinSoporte && !ext.length && !errs.length;
   console.log(JSON.stringify(R, null, 1)); console.log(R.TODO_OK ? '\nRESULTADO: CORRECTO' : '\nRESULTADO: CON FALLAS'); await b.close(); process.exit(R.TODO_OK ? 0 : 1);
 })();

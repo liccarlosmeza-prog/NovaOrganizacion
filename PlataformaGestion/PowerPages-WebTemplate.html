@@ -2544,11 +2544,11 @@ const Dictado = {
   rechazado() { try { return localStorage.getItem(this.CLAVE) === 'no'; } catch (e) { return false; } },
   _pon(v) { try { if (v) localStorage.setItem(this.CLAVE, v); else localStorage.removeItem(this.CLAVE); } catch (e) { /* sin almacenamiento */ } },
 
-  /** Cuadros donde tiene sentido dictar: todo textarea y los textos de formularios, título de nota y alta rápida. */
+  /** Cuadros donde tiene sentido dictar: todo textarea y los textos de formularios y alta rápida (en Notas, sólo el texto). */
   _apto(el) {
     if (!el || el.dataset.dict || el.readOnly || el.disabled) return false;
     if (el.tagName === 'TEXTAREA') return true;
-    return el.tagName === 'INPUT' && el.type === 'text' && (!!el.closest('.form .campo') || el.classList.contains('tit') || el.id === 'rapida');
+    return el.tagName === 'INPUT' && el.type === 'text' && (!!el.closest('.form .campo') || el.id === 'rapida');   // el título de la nota no: un solo micrófono por nota (en el texto)
   },
   decorar(raiz) {
     if (!this.soportado() || this.rechazado() || !raiz || !raiz.querySelectorAll) return;

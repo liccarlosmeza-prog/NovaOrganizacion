@@ -1,4 +1,4 @@
-# Nova Organización — prueba v0.14.1
+# Nova Organización — prueba v0.14.2
 
 > *Evolución sin límites.*
 
@@ -62,6 +62,7 @@ Para actualizar después: `git pull` dentro de la carpeta.
 ### Novedades de la v0.14.1
 - Dictado corregido para Chrome: el texto aparece mientras hablas, el aviso de la primera vez ya no cierra el formulario y, si haces una pausa, sigue escuchando hasta que pulses otra vez el micrófono. Si algo falla, verás el motivo en pantalla.
 - Para probarlo sin tocar tus datos: Ajustes → Seguridad → Dictado por voz → **Probar aquí**.
+- v0.14.2: en Notas hay un solo micrófono, en el texto de la nota.
 
 ### Novedades de la v0.14 (dictado por voz)
 - En cada cuadro de texto (descripciones, detalles, notas, comentarios, bitácora y títulos) aparece un **🎤**. Púlsalo, habla y el texto se escribe donde está el cursor; vuelve a pulsarlo para terminar. Mientras escucha, el botón se pone rojo.

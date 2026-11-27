@@ -592,3 +592,6 @@ Pruebas: `pruebas/dictado.js` ampliada (formulario sigue abierto, reanudación, 
 | Fecha | Cambio | Validación automática | Pasada adversarial |
 |---|---|---|---|
 | 2026-11-27 | v0.14.1 — dictado: sin reconocimiento local forzado, aviso aparte, reanudación tras silencio | APTO | Sin ejecución de código; 0 conexiones externas de la página |
+
+### Ajuste v0.14.2
+El usuario confirmó que el dictado ya funciona en Chrome. En Notas aparecían dos micrófonos (título y texto) y parecía duplicado: se quitó el del título; queda uno por nota, en el texto. Sin cambios de seguridad ni de conexiones. Pruebas: `dictado.js` (un micrófono por nota) y `ataque.js`: correctas.
