@@ -580,3 +580,15 @@ La CSP no cambió. Nova no graba, no guarda ni envía el audio; sólo recibe el 
 | Fecha | Cambio | Validación automática | Pasada adversarial |
 |---|---|---|---|
 | 2026-11-27 | v0.14 — dictado por voz en los cuadros de texto | APTO | Sin ejecución de código; 0 conexiones externas de la página |
+
+### Corrección v0.14.1 (dictado que no escribía en Chrome)
+Reporte del usuario: en Chrome, con el micrófono permitido, al pulsar 🎤 no aparecía el texto. Causas encontradas en el código:
+1. Se pedía reconocimiento **en el equipo** (`processLocally`); si Chrome no tiene descargado el idioma español, no reconoce y el error se ignoraba en silencio. **Se quitó**: ahora se usa el servicio normal del navegador (sin cambio en el aviso de privacidad, que ya lo explicaba).
+2. El aviso de la primera vez se abría en la misma ventana que el formulario y lo cerraba; el dictado empezaba en un cuadro que ya no estaba en pantalla. **Ahora el aviso es un diálogo aparte** y el formulario sigue abierto.
+3. Chrome deja de escuchar tras unos segundos de silencio y el dictado se detenía sin aviso. **Ahora se reanuda sola** mientras no se pulse el micrófono (con límite de reintentos), y cualquier error se muestra en pantalla.
+Además: cuadro **Probar aquí** en Ajustes → Seguridad → Dictado por voz. Sin cambios de conexiones externas ni de CSP.
+Pruebas: `pruebas/dictado.js` ampliada (formulario sigue abierto, reanudación, error visible y sin reintentos infinitos), `notas-proyecto.js` y `ataque.js`: correctas. **No verificado:** reconocimiento real en el equipo del usuario.
+
+| Fecha | Cambio | Validación automática | Pasada adversarial |
+|---|---|---|---|
+| 2026-11-27 | v0.14.1 — dictado: sin reconocimiento local forzado, aviso aparte, reanudación tras silencio | APTO | Sin ejecución de código; 0 conexiones externas de la página |

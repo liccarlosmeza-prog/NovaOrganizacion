@@ -1,4 +1,4 @@
-# Nova Organización — prueba v0.14
+# Nova Organización — prueba v0.14.1
 
 > *Evolución sin límites.*
 
@@ -58,6 +58,10 @@ Para actualizar después: `git pull` dentro de la carpeta.
 - **Carga masiva en cada pantalla**: botón *Carga masiva* con el layout de columnas, **plantilla CSV con ejemplos** y validación antes de guardar. En Ajustes → Datos se descargan todas las plantillas en un ZIP.
 - **Historial de estatus**: cada cambio de estatus de proyectos, actividades y actividades escolares queda registrado con fecha y hora (botón *Historial*, pestaña en el proyecto, dentro del formulario del registro y en la exportación CSV).
 - **Formularios sin desplazamiento**: los botones Guardar / Cancelar quedan siempre visibles; sólo se desplaza el contenido.
+
+### Novedades de la v0.14.1
+- Dictado corregido para Chrome: el texto aparece mientras hablas, el aviso de la primera vez ya no cierra el formulario y, si haces una pausa, sigue escuchando hasta que pulses otra vez el micrófono. Si algo falla, verás el motivo en pantalla.
+- Para probarlo sin tocar tus datos: Ajustes → Seguridad → Dictado por voz → **Probar aquí**.
 
 ### Novedades de la v0.14 (dictado por voz)
 - En cada cuadro de texto (descripciones, detalles, notas, comentarios, bitácora y títulos) aparece un **🎤**. Púlsalo, habla y el texto se escribe donde está el cursor; vuelve a pulsarlo para terminar. Mientras escucha, el botón se pone rojo.
