@@ -103,6 +103,15 @@ const Noticias = {
       this._pendientes().catch(() => {});
     });
   },
+  /** Depurar: manda a la papelera todas las leídas (excepto las guardadas) y las quita de nova-datos. */
+  depurar() {
+    const l = S.noticias.filter(n => n.leida && !n.guardada); if (!l.length) return toast('No hay noticias leídas para depurar');
+    const g = S.noticias.filter(n => n.leida && n.guardada).length;
+    confirmar(`¿Eliminar las ${l.length} noticia(s) ya leída(s)? Irán a la papelera durante 7 días y se quitarán de nova-datos.${g ? ` Las ${g} guardada(s) se conservan.` : ''}`, () => {
+      for (const n of l) { if (n.archivo && !S.porBorrar.some(x => x.archivo === n.archivo)) S.porBorrar.push({ id: uid(), archivo: n.archivo, sha: n.sha }); Papelera.mover('noticias', n.id); }
+      UI.not.id = null; App.pintar(); toast(`${l.length} noticia(s) enviadas a la papelera`); this._pendientes().catch(() => {});
+    }, 'Depurar leídas');
+  },
   texto(n) {
     const f = this.fuentes(n).map(x => `- ${[x.medio, x.titulo].filter(Boolean).join(': ')}${x.url ? ' ' + x.url : ''}`).join('\n');
     return [n.resumen, n.puntos ? 'Puntos clave:\n' + n.puntos.split('\n').map(p => '- ' + p).join('\n') : '', f ? 'Fuentes:\n' + f : '', n.consulta ? 'Búsqueda: ' + n.consulta : ''].filter(Boolean).join('\n\n');
@@ -192,7 +201,7 @@ Vistas.noticias = () => {
   const barra = `<div class="barra">${Amb.barra()}</div><div class="barra"><div class="fil">${[['sinleer', 'Sin leer', sinLeer], ['todas', 'Todas', total], ['guardadas', 'Guardadas', guard]].map(([k, t, n]) => `<button class="${u.f === k ? 'on' : ''}" onclick="UI.not.f='${k}';App.pintar()">${t} <span class="d">${n}</span></button>`).join('')}</div>
     <select onchange="UI.not.tema=this.value;App.pintar()" aria-label="Tema"><option value="">Todos los temas</option>${temas.map(t => `<option value="${esc(t)}" ${u.tema === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <select onchange="UI.not.tipo=this.value;App.pintar()" aria-label="Tipo"><option value="">Noticias e investigaciones</option><option value="noticia" ${u.tipo === 'noticia' ? 'selected' : ''}>Noticias</option><option value="investigacion" ${u.tipo === 'investigacion' ? 'selected' : ''}>Investigaciones</option></select>
-    ${campoBuscar('not', 'nBuscar', 'Buscar…')}</div>`;
+    ${campoBuscar('not', 'nBuscar', 'Buscar…')}${(k => k ? `<span class="esp"></span><button class="btn peligro" onclick="Noticias.depurar()" title="Envía a la papelera las leídas (no las guardadas)">Depurar leídas (${k})</button>` : '')(S.noticias.filter(n => n.leida && !n.guardada).length)}</div>`;
   if (!total) return enc + `<div class="panel">${vacio('Sin noticias todavía', Noticias.conectado()
     ? 'Pide a Claude una búsqueda (instrucciones en docs/NOTICIAS_CLAUDE.md) y pulsa «Actualizar desde nova-datos».'
     : 'Conecta tu repositorio privado nova-datos en Ajustes → Sincronización; ahí Claude guardará las noticias que le pidas. También puedes importar archivos .json.')}</div>`;

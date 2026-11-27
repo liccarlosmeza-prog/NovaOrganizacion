@@ -238,6 +238,14 @@ table.lista{width:100%;border-collapse:collapse}
 .aviso{background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:7px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:360px}
 .aviso.err{background:var(--bad);color:#fff}
 
+/* Notas dentro de un proyecto: expandir / contraer */
+.nproy li{flex-wrap:wrap}
+.nproy li .vprevia{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nproy .tog{width:22px;text-align:center;font-size:13px;color:var(--mut)}
+.nproy li.on{background:var(--hover)}
+.nproy .ntxt{flex:1 0 100%;margin:6px 0 2px 30px;padding:10px 12px;background:var(--sup);border:1px solid var(--bd);border-radius:6px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.nproy .ntxt img{display:block;max-width:100%;max-height:220px;border-radius:6px;margin-bottom:8px}
+
 /* Noticias: lista (agrupada por día) + lectura */
 .nw2{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);background:var(--sup);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;height:calc(100vh / var(--z) - 190px);height:calc(100dvh / var(--z) - 190px);min-height:420px}
 .nw2 .izq{border-right:1px solid var(--bd);overflow:auto}

@@ -248,6 +248,14 @@ table.lista{width:100%;border-collapse:collapse}
 .aviso{background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:7px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:360px}
 .aviso.err{background:var(--bad);color:#fff}
 
+/* Notas dentro de un proyecto: expandir / contraer */
+.nproy li{flex-wrap:wrap}
+.nproy li .vprevia{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nproy .tog{width:22px;text-align:center;font-size:13px;color:var(--mut)}
+.nproy li.on{background:var(--hover)}
+.nproy .ntxt{flex:1 0 100%;margin:6px 0 2px 30px;padding:10px 12px;background:var(--sup);border:1px solid var(--bd);border-radius:6px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.nproy .ntxt img{display:block;max-width:100%;max-height:220px;border-radius:6px;margin-bottom:8px}
+
 /* Noticias: lista (agrupada por día) + lectura */
 .nw2{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);background:var(--sup);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;height:calc(100vh / var(--z) - 190px);height:calc(100dvh / var(--z) - 190px);min-height:420px}
 .nw2 .izq{border-right:1px solid var(--bd);overflow:auto}
@@ -1061,7 +1069,7 @@ function urlSegura(u) {
 
 /** Filtros y pestañas activas de cada pantalla (no se guardan). */
 const UI = {
-  proy: { f: 'activos', amb: '', pri: '', q: '', tab: 'actividades' },
+  proy: { f: 'activos', amb: '', pri: '', q: '', tab: 'actividades', abiertas: new Set() },
   act: { f: 'pendientes', proy: '', cat: '', pri: '', q: '' },
   esc: { tab: 'lista', mat: '', est: '', tipo: '', tst: '', q: '', rango: 'todo', mes: hoyISO().slice(0, 7) },
   ag: { mes: hoyISO().slice(0, 7), dia: hoyISO(), modo: 'mes', per: 'todos', proy: '', q: '', sel: new Set(), ver: { evento: true, actividad: true, entrega: true, cumple: true, recordatorio: true } },
@@ -1309,6 +1317,9 @@ const coincide = (q, ...textos) => !q || textos.join(' ').toLowerCase().includes
    PROYECTOS
    ========================================================================== */
 const Proy = {
+  /** Notas del proyecto: expandir / contraer una o todas (el estado vive sólo mientras la plataforma está abierta). */
+  notaToggle(id) { const a = UI.proy.abiertas; if (a.has(id)) a.delete(id); else a.add(id); App.pintar(); },
+  notasTodas(abrir) { const p = App.param; UI.proy.abiertas = new Set(abrir ? S.notas.filter(n => n.proyecto === p).map(n => n.id) : []); App.pintar(); },
   acts: p => S.actividades.filter(a => a.proyecto === p.id),
   avance(p) { const a = this.acts(p); return a.length ? Math.round(a.filter(x => estFinal(x.estatus)).length * 100 / a.length) : (estFinal(p.estatus) ? 100 : (p.avanceManual || 0)); },
   campos: () => [
@@ -1378,8 +1389,13 @@ Vistas.proyecto = () => {
       <div class="panel scrollx">${sesiones.length ? `<table class="lista"><thead><tr><th>Fecha</th><th>Horario</th><th>Sesión</th><th>Tipo</th><th>Lugar</th><th>Notas</th></tr></thead><tbody>${sesiones.map(e => `<tr class="${e.fecha < hoyISO() ? 'hecho' : ''}"><td class="nw">${esc(fFecha(e.fecha))}</td><td class="nw d">${esc(e.horaIni || 'Todo el día')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</td>
         <td><span class="t" style="text-decoration:none" onclick="Agenda.evento('${e.id}')">${esc(e.titulo)}</span></td><td class="d">${esc(e.tipo || '')}</td><td class="d">${esc(e.lugar || '')}</td><td class="d">${esc(e.nota || '')}</td></tr>`).join('')}</tbody></table>` : vacio('Sin sesiones ligadas', 'Asigna eventos de tu agenda a este proyecto desde Agenda → Eventos.')}</div>`;
   else if (tab === 'historial') cuerpo = `<div class="panel scrollx">${Hist.tabla(S.historial.filter(h => h.proyecto === p.id).reverse())}</div>`;
-  else cuerpo = `<div class="barra"><button class="btn" onclick="Notas.nueva('${p.id}')">+ Nota del proyecto</button></div>
-      <div class="panel">${notas.length ? `<ul class="filas">${notas.map(n => `<li><span class="x clic" onclick="UI.notas.id='${n.id}';UI.notas.f='todas';App.ir('notas')">${esc(n.titulo || 'Sin título')}</span><span class="m">${esc((n.texto || '').slice(0, 70))}</span><span class="m">${esc(fFecha((n.actualizado || '').slice(0, 10)))}</span></li>`).join('')}</ul>` : vacio('Sin notas ligadas', 'Puedes crear una aquí o clasificar una nota general desde “Notas”.')}</div>`;
+  else { const ab = UI.proy.abiertas, todas = notas.length && notas.every(n => ab.has(n.id));
+    cuerpo = `<div class="barra"><button class="btn" onclick="Notas.nueva('${p.id}')">+ Nota del proyecto</button>${notas.length ? `<span class="esp"></span><button class="lnk" onclick="Proy.notasTodas(${todas ? 'false' : 'true'})">${todas ? 'Contraer todas' : 'Expandir todas'}</button>` : ''}</div>
+      <div class="panel">${notas.length ? `<ul class="filas nproy">${notas.map(n => { const on = ab.has(n.id), u = n.img ? Img.url(n.img) : '';
+        return `<li class="${on ? 'on' : ''}"><button class="lnk tog" onclick="Proy.notaToggle('${n.id}')" aria-expanded="${on}" title="${on ? 'Contraer' : 'Expandir'}">${on ? '▾' : '▸'}</button>
+          <span class="x clic" onclick="Proy.notaToggle('${n.id}')">${esc(n.titulo || 'Sin título')}</span>${on ? '' : `<span class="m vprevia">${esc((n.texto || '').replace(/\s+/g, ' ').slice(0, 70))}</span>`}<span class="m">${esc(fFecha((n.actualizado || '').slice(0, 10)))}</span>
+          <button class="lnk gris" onclick="UI.notas.id='${n.id}';UI.notas.f='todas';App.ir('notas')">Abrir</button>
+          ${on ? `<div class="ntxt">${u ? `<img src="${u}" alt="Foto de la nota">` : ''}${n.texto ? esc(n.texto) : '<span class="mut">Sin texto</span>'}</div>` : ''}</li>`; }).join('')}</ul>` : vacio('Sin notas ligadas', 'Puedes crear una aquí o clasificar una nota general desde “Notas”.')}</div>`; }
   return `<div class="miga"><a href="#/proyectos">Proyectos</a> / ${esc(p.ambito || '')}</div>
   ${cab(p.nombre, '', `<button class="btn" onclick="Proy.editar('${p.id}')">Editar</button>`)}
   <div class="panel" style="padding:12px 14px;margin-bottom:14px"><div class="barra" style="margin:0;gap:18px">
@@ -3289,6 +3305,15 @@ const Noticias = {
       this._pendientes().catch(() => {});
     });
   },
+  /** Depurar: manda a la papelera todas las leídas (excepto las guardadas) y las quita de nova-datos. */
+  depurar() {
+    const l = S.noticias.filter(n => n.leida && !n.guardada); if (!l.length) return toast('No hay noticias leídas para depurar');
+    const g = S.noticias.filter(n => n.leida && n.guardada).length;
+    confirmar(`¿Eliminar las ${l.length} noticia(s) ya leída(s)? Irán a la papelera durante 7 días y se quitarán de nova-datos.${g ? ` Las ${g} guardada(s) se conservan.` : ''}`, () => {
+      for (const n of l) { if (n.archivo && !S.porBorrar.some(x => x.archivo === n.archivo)) S.porBorrar.push({ id: uid(), archivo: n.archivo, sha: n.sha }); Papelera.mover('noticias', n.id); }
+      UI.not.id = null; App.pintar(); toast(`${l.length} noticia(s) enviadas a la papelera`); this._pendientes().catch(() => {});
+    }, 'Depurar leídas');
+  },
   texto(n) {
     const f = this.fuentes(n).map(x => `- ${[x.medio, x.titulo].filter(Boolean).join(': ')}${x.url ? ' ' + x.url : ''}`).join('\n');
     return [n.resumen, n.puntos ? 'Puntos clave:\n' + n.puntos.split('\n').map(p => '- ' + p).join('\n') : '', f ? 'Fuentes:\n' + f : '', n.consulta ? 'Búsqueda: ' + n.consulta : ''].filter(Boolean).join('\n\n');
@@ -3378,7 +3403,7 @@ Vistas.noticias = () => {
   const barra = `<div class="barra">${Amb.barra()}</div><div class="barra"><div class="fil">${[['sinleer', 'Sin leer', sinLeer], ['todas', 'Todas', total], ['guardadas', 'Guardadas', guard]].map(([k, t, n]) => `<button class="${u.f === k ? 'on' : ''}" onclick="UI.not.f='${k}';App.pintar()">${t} <span class="d">${n}</span></button>`).join('')}</div>
     <select onchange="UI.not.tema=this.value;App.pintar()" aria-label="Tema"><option value="">Todos los temas</option>${temas.map(t => `<option value="${esc(t)}" ${u.tema === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <select onchange="UI.not.tipo=this.value;App.pintar()" aria-label="Tipo"><option value="">Noticias e investigaciones</option><option value="noticia" ${u.tipo === 'noticia' ? 'selected' : ''}>Noticias</option><option value="investigacion" ${u.tipo === 'investigacion' ? 'selected' : ''}>Investigaciones</option></select>
-    ${campoBuscar('not', 'nBuscar', 'Buscar…')}</div>`;
+    ${campoBuscar('not', 'nBuscar', 'Buscar…')}${(k => k ? `<span class="esp"></span><button class="btn peligro" onclick="Noticias.depurar()" title="Envía a la papelera las leídas (no las guardadas)">Depurar leídas (${k})</button>` : '')(S.noticias.filter(n => n.leida && !n.guardada).length)}</div>`;
   if (!total) return enc + `<div class="panel">${vacio('Sin noticias todavía', Noticias.conectado()
     ? 'Pide a Claude una búsqueda (instrucciones en docs/NOTICIAS_CLAUDE.md) y pulsa «Actualizar desde nova-datos».'
     : 'Conecta tu repositorio privado nova-datos en Ajustes → Sincronización; ahí Claude guardará las noticias que le pidas. También puedes importar archivos .json.')}</div>`;

@@ -532,3 +532,17 @@ Sin cambios: sólo `https://api.github.com`, ya autorizada. CSP sin cambios.
 | Fecha | Cambio | Validación automática | Pasada adversarial |
 |---|---|---|---|
 | 2026-11-26 | v0.13 — sincronización con fusión por registro (sin reemplazos ni conflictos) | APTO | Sin ejecución de código; 0 conexiones externas |
+
+## 22. Depurar noticias leídas y notas expandibles en proyectos (v0.13.1)
+
+**Cambios:** botón **Depurar leídas (N)** en Noticias: confirma, manda a la papelera todas las leídas que **no** están guardadas y quita sus archivos de nova-datos (mismo control que eliminar una: sólo rutas `noticias/<nombre>.json` con su identificador; pendiente si no hay red). En Proyecto → Notas, cada nota se expande para ver su texto completo (con desplazamiento, máx. 320 px) y se contrae; «Expandir todas» / «Contraer todas».
+
+**Conexiones externas:** sin cambios (sólo `api.github.com`, ya autorizada).
+
+**Riesgos y controles:** el texto de la nota expandida se escapa con `esc()` y se muestra como texto (`white-space: pre-wrap`); la imagen es una dirección `blob:` interna. Probado (caso **A10**): HTML en título y texto sin ejecución. La depuración pasa por `Papelera.mover()` (restaurable 7 días). Sin hallazgos críticos, altos ni medios.
+
+**Pruebas:** `pruebas/notas-proyecto.js` (nueva: expandir una, desplazamiento, expandir/contraer todas, abrir en Notas), `pruebas/noticias.js` (paso 14: depurar conserva guardadas y no leídas, papelera y repositorio), `ataque.js` (A10), `papelera.js`, `fusion.js` y `sincronizacion.js`.
+
+| Fecha | Cambio | Validación automática | Pasada adversarial |
+|---|---|---|---|
+| 2026-11-27 | v0.13.1 — depurar noticias leídas; notas expandibles en proyectos | APTO | Sin ejecución de código; 0 conexiones externas |

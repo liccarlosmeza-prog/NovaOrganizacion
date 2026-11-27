@@ -97,6 +97,10 @@ const HTML = 'file://' + require('path').resolve(__dirname, '..', 'PlataformaGes
     for (const v of ['inicio', 'agenda', 'actividades', 'notas', 'noticias']) { location.hash = '#/' + v; App.ruta(); }
     document.querySelectorAll('.fil.amb button').forEach(b => b.click()); S.notas.pop(); S.ajustes.inicioFiltro.amb = '';
     return new Promise(res => setTimeout(() => res({ ejecuto: window.__am, filtroInvalidoIgnorado: Amb.f() === '', ambitoSaneado: sano === '', imgs: document.querySelectorAll('#pral img[src="x"]').length }), 300)); });
+  // A10: nota con HTML vista expandida dentro de su proyecto
+  R.A10_notaProyecto = await p.evaluate(() => { window.__np = 0; Modal.cerrar(); const pr = S.proyectos[0], n = { id: uid(), titulo: '<img src=x onerror=window.__np=1>', texto: '"><svg onload=window.__np=2>\n<script>window.__np=3<\/script>', proyecto: pr.id, creado: '', actualizado: '' };
+    S.notas.push(n); UI.proy.tab = 'notas'; UI.proy.abiertas = new Set([n.id]); App.ir('proyecto', pr.id); App.ruta();
+    return new Promise(res => setTimeout(() => { const r = { ejecuto: window.__np, imgs: document.querySelectorAll('#pral img[src="x"], #pral svg[onload], #pral .ntxt script').length, textoVisible: /svg onload/.test((document.querySelector('.ntxt') || {}).textContent || '') }; S.notas.pop(); res(r); }, 300)); });
   // A6: nova_ui manipulado
   R.A6_ui = await p.evaluate(() => { localStorage.setItem('nova_ui', JSON.stringify({ acc: { sel: { a: 1 }, f: 5 }, ag: { ver: 'x' }, act: { f: "x';window.__ui=1;'" }, __proto__: { x: 1 } })); return true; });
   await p.reload(); await p.waitForTimeout(800); R.A6_tras = await p.evaluate(() => ({ cab: !!document.querySelector('.cab'), ui: window.__ui, selEsSet: UI.acc.sel instanceof Set })); 

@@ -105,6 +105,15 @@ const tieneArchivo = p => arbol().some(e => e.path === p);
   // 13. Instrucción para Claude: lleva el repositorio conectado y los temas guardados (escapados)
   R.instruccion = await p.evaluate(() => { window.__pr = 0; Noticias.instruccion(); document.getElementById('ntClaves').value = 'Seguridad: <img src=x onerror=window.__pr=1> ransomware'; Noticias._guardarClaves(); Modal.cerrar(); Noticias.instruccion();
     const t = document.getElementById('ntPrompt').value, r = { repo: t.includes('yo/nova-datos'), clave: t.includes('ransomware'), noBorrar: /No modifiques ni borres/.test(t), img: document.querySelectorAll('#modal img').length, ejecuto: window.__pr }; Modal.cerrar(); return r; });
+  // 14. Depurar leídas: van a la papelera y se quitan del repositorio; las guardadas y las no leídas se conservan
+  ponArchivo('noticias/2026-11-27-0800-dep-a.json', NOTICIA('Depurar A')); ponArchivo('noticias/2026-11-27-0801-dep-b.json', NOTICIA('Depurar B')); ponArchivo('noticias/2026-11-27-0802-dep-c.json', NOTICIA('Guardada C')); ponArchivo('noticias/2026-11-27-0803-dep-d.json', NOTICIA('Sin leer D'));
+  await p.evaluate(() => { location.hash = '#/noticias'; App.ruta(); }); await p.evaluate(() => Noticias.actualizar()); await p.waitForTimeout(300);
+  await p.evaluate(() => { for (const n of S.noticias) n.leida = !/Sin leer D/.test(n.titulo); S.noticias.find(n => n.titulo === 'Guardada C').guardada = true; App.pintar(); });
+  const antesPap = await p.evaluate(() => S.papelera.filter(e => e.lista === 'noticias').length), aBorrar = await p.evaluate(() => S.noticias.filter(n => n.leida && !n.guardada).length);
+  await p.click('text=Depurar leídas'); await p.click('#confirma .btn.peligro'); await p.waitForTimeout(500);
+  R.depurar = await p.evaluate(([antes, k]) => ({ quedan: S.noticias.map(n => n.titulo).sort().join('|'), papelera: S.papelera.filter(e => e.lista === 'noticias').length - antes === k, pendientes: S.porBorrar.length }), [antesPap, aBorrar]);
+  R.depurar.repositorio = !tieneArchivo('noticias/2026-11-27-0800-dep-a.json') && !tieneArchivo('noticias/2026-11-27-0801-dep-b.json') && tieneArchivo('noticias/2026-11-27-0802-dep-c.json') && tieneArchivo('noticias/2026-11-27-0803-dep-d.json');
+  R.depurarOk = R.depurar.quedan === 'Campaña de phishing suplanta paquetería|Guardada C|Sin leer D' && R.depurar.papelera && R.depurar.pendientes === 0 && R.depurar.repositorio;
   R.peticionesExternas = G.peticiones.filter(x => !/api\.github\.com/.test(x));
   R.errores = errs;
   R.TODO_OK = R.sinConexion && R.recibidasOk && R.lista.items === 2 && R.lista.grupo === 'Hoy' && R.lista.contador === '2' && R.sinDuplicar
@@ -112,6 +121,6 @@ const tieneArchivo = p => arbol().some(e => e.path === p);
     && R.acciones.guardada && R.acciones.nota && R.inicio && R.inicio.length === 1 && R.duranteSync.estado === 'aldia' && R.duranteSync.archivoConservado && R.duranteSync.reintento && R.sinConflicto === 'aldia'
     && R.eliminar.fuera && R.eliminar.papelera && R.eliminar.siguiente && R.eliminar.pendientes === 0 && R.eliminar.repositorio && R.noReaparece && R.restaurar
     && R.pendienteSinRed === 1 && R.pendienteCompletado.pendientes === 0 && R.pendienteCompletado.repositorio
-    && R.csv.n === 1 && R.csv.tipo === 'investigacion' && R.csv.rel === 'baja' && R.csv.fuentes === 'https://example.com/c' && R.csv.exporta && R.instruccion.repo && R.instruccion.clave && R.instruccion.noBorrar && !R.instruccion.img && !R.instruccion.ejecuto && !R.peticionesExternas.length && !errs.length;
+    && R.csv.n === 1 && R.csv.tipo === 'investigacion' && R.csv.rel === 'baja' && R.csv.fuentes === 'https://example.com/c' && R.csv.exporta && R.instruccion.repo && R.instruccion.clave && R.instruccion.noBorrar && !R.instruccion.img && !R.instruccion.ejecuto && R.depurarOk && !R.peticionesExternas.length && !errs.length;
   console.log(JSON.stringify(R, null, 1)); console.log(R.TODO_OK ? '\nRESULTADO: CORRECTO' : '\nRESULTADO: CON FALLAS'); await b.close(); process.exit(R.TODO_OK ? 0 : 1);
 })();

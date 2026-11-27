@@ -1,4 +1,4 @@
-# Nova Organización — prueba v0.13
+# Nova Organización — prueba v0.13.1
 
 > *Evolución sin límites.*
 
@@ -58,6 +58,10 @@ Para actualizar después: `git pull` dentro de la carpeta.
 - **Carga masiva en cada pantalla**: botón *Carga masiva* con el layout de columnas, **plantilla CSV con ejemplos** y validación antes de guardar. En Ajustes → Datos se descargan todas las plantillas en un ZIP.
 - **Historial de estatus**: cada cambio de estatus de proyectos, actividades y actividades escolares queda registrado con fecha y hora (botón *Historial*, pestaña en el proyecto, dentro del formulario del registro y en la exportación CSV).
 - **Formularios sin desplazamiento**: los botones Guardar / Cancelar quedan siempre visibles; sólo se desplaza el contenido.
+
+### Novedades de la v0.13.1
+- **Noticias → Depurar leídas**: elimina de una vez todas las noticias que ya leíste (van a la papelera 7 días y se quitan de nova-datos). Las que marcaste con ★ Guardar se conservan.
+- **Proyecto → Notas**: pulsa una nota (o ▸) para ver todo su texto ahí mismo, con desplazamiento si es largo, y vuelve a pulsar para contraerla. «Expandir todas» / «Contraer todas» para revisar varias rápido; «Abrir» la lleva a la pantalla de Notas para editarla.
 
 ### Novedades de la v0.13 (sincronización que combina)
 - Al sincronizar ya **no se reemplaza** lo que capturaste en el equipo: se trae lo de GitHub y se **combina registro por registro**. Lo nuevo de ambos lados aparece, lo cambiado se actualiza (si cambiaste el mismo dato en dos equipos, gana el equipo que sincroniza) y lo que enviaste a la papelera en cualquiera queda eliminado (se puede restaurar 7 días).

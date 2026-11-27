@@ -5,7 +5,7 @@
 
 /** Filtros y pestañas activas de cada pantalla (no se guardan). */
 const UI = {
-  proy: { f: 'activos', amb: '', pri: '', q: '', tab: 'actividades' },
+  proy: { f: 'activos', amb: '', pri: '', q: '', tab: 'actividades', abiertas: new Set() },
   act: { f: 'pendientes', proy: '', cat: '', pri: '', q: '' },
   esc: { tab: 'lista', mat: '', est: '', tipo: '', tst: '', q: '', rango: 'todo', mes: hoyISO().slice(0, 7) },
   ag: { mes: hoyISO().slice(0, 7), dia: hoyISO(), modo: 'mes', per: 'todos', proy: '', q: '', sel: new Set(), ver: { evento: true, actividad: true, entrega: true, cumple: true, recordatorio: true } },
@@ -253,6 +253,9 @@ const coincide = (q, ...textos) => !q || textos.join(' ').toLowerCase().includes
    PROYECTOS
    ========================================================================== */
 const Proy = {
+  /** Notas del proyecto: expandir / contraer una o todas (el estado vive sólo mientras la plataforma está abierta). */
+  notaToggle(id) { const a = UI.proy.abiertas; if (a.has(id)) a.delete(id); else a.add(id); App.pintar(); },
+  notasTodas(abrir) { const p = App.param; UI.proy.abiertas = new Set(abrir ? S.notas.filter(n => n.proyecto === p).map(n => n.id) : []); App.pintar(); },
   acts: p => S.actividades.filter(a => a.proyecto === p.id),
   avance(p) { const a = this.acts(p); return a.length ? Math.round(a.filter(x => estFinal(x.estatus)).length * 100 / a.length) : (estFinal(p.estatus) ? 100 : (p.avanceManual || 0)); },
   campos: () => [
@@ -322,8 +325,13 @@ Vistas.proyecto = () => {
       <div class="panel scrollx">${sesiones.length ? `<table class="lista"><thead><tr><th>Fecha</th><th>Horario</th><th>Sesión</th><th>Tipo</th><th>Lugar</th><th>Notas</th></tr></thead><tbody>${sesiones.map(e => `<tr class="${e.fecha < hoyISO() ? 'hecho' : ''}"><td class="nw">${esc(fFecha(e.fecha))}</td><td class="nw d">${esc(e.horaIni || 'Todo el día')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</td>
         <td><span class="t" style="text-decoration:none" onclick="Agenda.evento('${e.id}')">${esc(e.titulo)}</span></td><td class="d">${esc(e.tipo || '')}</td><td class="d">${esc(e.lugar || '')}</td><td class="d">${esc(e.nota || '')}</td></tr>`).join('')}</tbody></table>` : vacio('Sin sesiones ligadas', 'Asigna eventos de tu agenda a este proyecto desde Agenda → Eventos.')}</div>`;
   else if (tab === 'historial') cuerpo = `<div class="panel scrollx">${Hist.tabla(S.historial.filter(h => h.proyecto === p.id).reverse())}</div>`;
-  else cuerpo = `<div class="barra"><button class="btn" onclick="Notas.nueva('${p.id}')">+ Nota del proyecto</button></div>
-      <div class="panel">${notas.length ? `<ul class="filas">${notas.map(n => `<li><span class="x clic" onclick="UI.notas.id='${n.id}';UI.notas.f='todas';App.ir('notas')">${esc(n.titulo || 'Sin título')}</span><span class="m">${esc((n.texto || '').slice(0, 70))}</span><span class="m">${esc(fFecha((n.actualizado || '').slice(0, 10)))}</span></li>`).join('')}</ul>` : vacio('Sin notas ligadas', 'Puedes crear una aquí o clasificar una nota general desde “Notas”.')}</div>`;
+  else { const ab = UI.proy.abiertas, todas = notas.length && notas.every(n => ab.has(n.id));
+    cuerpo = `<div class="barra"><button class="btn" onclick="Notas.nueva('${p.id}')">+ Nota del proyecto</button>${notas.length ? `<span class="esp"></span><button class="lnk" onclick="Proy.notasTodas(${todas ? 'false' : 'true'})">${todas ? 'Contraer todas' : 'Expandir todas'}</button>` : ''}</div>
+      <div class="panel">${notas.length ? `<ul class="filas nproy">${notas.map(n => { const on = ab.has(n.id), u = n.img ? Img.url(n.img) : '';
+        return `<li class="${on ? 'on' : ''}"><button class="lnk tog" onclick="Proy.notaToggle('${n.id}')" aria-expanded="${on}" title="${on ? 'Contraer' : 'Expandir'}">${on ? '▾' : '▸'}</button>
+          <span class="x clic" onclick="Proy.notaToggle('${n.id}')">${esc(n.titulo || 'Sin título')}</span>${on ? '' : `<span class="m vprevia">${esc((n.texto || '').replace(/\s+/g, ' ').slice(0, 70))}</span>`}<span class="m">${esc(fFecha((n.actualizado || '').slice(0, 10)))}</span>
+          <button class="lnk gris" onclick="UI.notas.id='${n.id}';UI.notas.f='todas';App.ir('notas')">Abrir</button>
+          ${on ? `<div class="ntxt">${u ? `<img src="${u}" alt="Foto de la nota">` : ''}${n.texto ? esc(n.texto) : '<span class="mut">Sin texto</span>'}</div>` : ''}</li>`; }).join('')}</ul>` : vacio('Sin notas ligadas', 'Puedes crear una aquí o clasificar una nota general desde “Notas”.')}</div>`; }
   return `<div class="miga"><a href="#/proyectos">Proyectos</a> / ${esc(p.ambito || '')}</div>
   ${cab(p.nombre, '', `<button class="btn" onclick="Proy.editar('${p.id}')">Editar</button>`)}
   <div class="panel" style="padding:12px 14px;margin-bottom:14px"><div class="barra" style="margin:0;gap:18px">
