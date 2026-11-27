@@ -546,3 +546,37 @@ Sin cambios: sólo `https://api.github.com`, ya autorizada. CSP sin cambios.
 | Fecha | Cambio | Validación automática | Pasada adversarial |
 |---|---|---|---|
 | 2026-11-27 | v0.13.1 — depurar noticias leídas; notas expandibles en proyectos | APTO | Sin ejecución de código; 0 conexiones externas |
+
+## 23. Dictado por voz en los cuadros de texto (v0.14)
+
+Módulo nuevo `src/054-dictado.js`: botón de micrófono en todo cuadro de texto largo (`textarea`), en los textos de formularios, en el título de las notas y en el alta rápida. Usa el reconocimiento de voz **del navegador** (Web Speech API); no se agregaron librerías.
+
+### Conexiones externas y flujo de datos
+| Elemento | Detalle | Se activa solo | Acción |
+|---|---|---|---|
+| Servicio de voz del navegador | Chrome envía el **audio** a Google y Edge a Microsoft para convertirlo en texto (Safari usa el de Apple). No es una conexión de la página: la hace el navegador, por eso la CSP no la controla ni la muestra | **No**: sólo al pulsar el micrófono, después de aceptar un aviso que lo explica (una vez por equipo) y del permiso de micrófono del navegador | Se mantiene como función opcional autorizada por el usuario (2026-11-27). Si el navegador permite reconocer en el equipo (`processLocally`), se usa |
+| `api.github.com` | Sin cambios | — | Se mantiene |
+
+La CSP no cambió. Nova no graba, no guarda ni envía el audio; sólo recibe el texto reconocido.
+
+### Controles
+| Riesgo | Control |
+|---|---|
+| El audio sale del equipo sin que el usuario lo sepa | Aviso y aceptación explícitos antes del primer uso; opción «No usar dictado»; se desactiva en Ajustes → Seguridad. La preferencia vive sólo en este navegador (`localStorage`, `nova_dictado`) |
+| Texto reconocido con HTML o código | Se escribe en la propiedad `value` del cuadro (nunca como HTML) y después pasa por el mismo camino que lo tecleado (`esc()` al mostrarse). Probado: sin ejecución |
+| Dictar datos sensibles | El aviso recomienda no dictar contraseñas; los campos de contraseña y numéricos no tienen micrófono |
+| Navegador sin reconocimiento | No aparece el micrófono; Ajustes sugiere el dictado del sistema (Windows + H) |
+
+### Hallazgos
+| ID | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| H-23.1 | Informativo | El reconocimiento en la nube del navegador implica enviar audio a un tercero | Aceptado por el usuario; con aviso y desactivable |
+
+### Pruebas
+- `node pruebas/dictado.js` (nueva, reconocimiento **simulado**: Playwright no tiene micrófono): micrófono en formularios y no en números/fechas, aviso de permiso, texto provisional y final, comandos de puntuación, inserción en el cursor, guardado en Notas, editor de notas conserva su tamaño, HTML dictado entra como texto, desactivar y navegador sin soporte. **Correcto**, 0 conexiones.
+- Regresión completa (todas las baterías) con el micrófono activo.
+- **No verificado:** reconocimiento real con micrófono (depende del navegador y del equipo); calidad del reconocimiento en español de México.
+
+| Fecha | Cambio | Validación automática | Pasada adversarial |
+|---|---|---|---|
+| 2026-11-27 | v0.14 — dictado por voz en los cuadros de texto | APTO | Sin ejecución de código; 0 conexiones externas de la página |

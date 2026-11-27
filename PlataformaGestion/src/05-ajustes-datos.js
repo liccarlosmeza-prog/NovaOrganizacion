@@ -134,6 +134,7 @@ Vistas.ajustes = () => {
         ${!S.boveda ? '<button class="btn" onclick="UI.notas.f=\'priv\';App.ir(\'notas\')">Configurar</button>' : Boveda.abierta() ? '<button class="btn" onclick="Boveda.cerrar();App.pintar()">Bloquear ahora</button>' : '<button class="btn" onclick="UI.notas.f=\'priv\';App.ir(\'notas\')">Desbloquear</button>'}</div>
       ${S.boveda && Boveda.abierta() ? `<div class="reng"><label for="ncA">Nueva contraseña</label><input type="password" id="ncA" autocomplete="new-password"></div>
         <div class="reng"><label for="ncB">Repetir nueva contraseña</label><input type="password" id="ncB" autocomplete="new-password"><button class="btn" onclick="Aj.cambiarClave()">Cambiar contraseña</button></div>` : ''}</div></section>
+    ${Dictado.vista()}
     <section class="blq"><h3>Autodiagnóstico de seguridad <button class="lnk" onclick="App.pintar()">Volver a revisar</button></h3>
       <ul class="filas">${Seg.revisar().map(x => `<li><span class="et ${x.ok ? 'ac' : ''}" style="${x.ok ? '' : 'background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)'}">${x.ok ? 'Correcto' : 'Atención'}</span><span class="x" style="white-space:normal"><b>${esc(x.t)}</b> <span class="d">${esc(x.d)}</span></span></li>`).join('')}</ul></section>
     <section class="blq"><h3>Alcance de la protección</h3><div class="cu d">

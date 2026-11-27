@@ -1,4 +1,4 @@
-# Nova Organización — prueba v0.13.1
+# Nova Organización — prueba v0.14
 
 > *Evolución sin límites.*
 
@@ -58,6 +58,11 @@ Para actualizar después: `git pull` dentro de la carpeta.
 - **Carga masiva en cada pantalla**: botón *Carga masiva* con el layout de columnas, **plantilla CSV con ejemplos** y validación antes de guardar. En Ajustes → Datos se descargan todas las plantillas en un ZIP.
 - **Historial de estatus**: cada cambio de estatus de proyectos, actividades y actividades escolares queda registrado con fecha y hora (botón *Historial*, pestaña en el proyecto, dentro del formulario del registro y en la exportación CSV).
 - **Formularios sin desplazamiento**: los botones Guardar / Cancelar quedan siempre visibles; sólo se desplaza el contenido.
+
+### Novedades de la v0.14 (dictado por voz)
+- En cada cuadro de texto (descripciones, detalles, notas, comentarios, bitácora y títulos) aparece un **🎤**. Púlsalo, habla y el texto se escribe donde está el cursor; vuelve a pulsarlo para terminar. Mientras escucha, el botón se pone rojo.
+- Comandos: «coma», «punto», «dos puntos», «punto y coma», «nueva línea» / «punto y aparte».
+- La primera vez en cada equipo te pide permiso: **Chrome convierte la voz con el servicio de Google y Edge con el de Microsoft** (el audio sale del equipo; Nova no lo guarda). Se desactiva en Ajustes → Seguridad. Funciona en Chrome y Edge; ábrela desde GitHub Pages (https) para que el navegador permita el micrófono.
 
 ### Novedades de la v0.13.1
 - **Noticias → Depurar leídas**: elimina de una vez todas las noticias que ya leíste (van a la papelera 7 días y se quitan de nova-datos). Las que marcaste con ★ Guardar se conservan.
