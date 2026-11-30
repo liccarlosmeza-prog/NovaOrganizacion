@@ -1,4 +1,4 @@
-# Nova Organización — prueba v0.14.2
+# Nova Organización — prueba v0.15
 
 > *Evolución sin límites.*
 
@@ -58,6 +58,11 @@ Para actualizar después: `git pull` dentro de la carpeta.
 - **Carga masiva en cada pantalla**: botón *Carga masiva* con el layout de columnas, **plantilla CSV con ejemplos** y validación antes de guardar. En Ajustes → Datos se descargan todas las plantillas en un ZIP.
 - **Historial de estatus**: cada cambio de estatus de proyectos, actividades y actividades escolares queda registrado con fecha y hora (botón *Historial*, pestaña en el proyecto, dentro del formulario del registro y en la exportación CSV).
 - **Formularios sin desplazamiento**: los botones Guardar / Cancelar quedan siempre visibles; sólo se desplaza el contenido.
+
+### Novedades de la v0.15 (pasar entre noticias)
+- **En el teléfono:** toca una noticia y se abre a pantalla completa con una barra fija abajo: **‹ Anterior · 3 de 12 · Siguiente ›** y **☰ Lista** para volver. También puedes **deslizar el dedo** a la izquierda (siguiente) o a la derecha (anterior). Ya no tienes que subir y bajar por la página.
+- **En la computadora:** la misma barra está arriba de la lectura, y puedes usar las flechas **← →** del teclado.
+- Cada noticia que pasas queda como leída; al terminar, usa **Depurar leídas**.
 
 ### Novedades de la v0.14.1
 - Dictado corregido para Chrome: el texto aparece mientras hablas, el aviso de la primera vez ya no cierra el formulario y, si haces una pausa, sigue escuchando hasta que pulses otra vez el micrófono. Si algo falla, verás el motivo en pantalla.

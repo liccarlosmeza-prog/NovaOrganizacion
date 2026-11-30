@@ -277,6 +277,19 @@ table.lista{width:100%;border-collapse:collapse}
 .chip{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:10px;background:var(--hover);color:var(--mut)}
 .chip.rel-alta{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}.chip.rel-media{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .prel{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle;flex:none}
+/* Pasar entre noticias: arriba de la lectura en computadora; barra fija abajo en el teléfono */
+.navn{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:-6px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--bd)}
+.navn .d{min-width:64px;text-align:center}
+.solo-movil{display:none}
+@media (max-width:820px){
+  .nw2.leyendo .izq{display:none}
+  .nw2.leyendo .der{padding-bottom:84px}
+  .nw2 .navn{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--sup);border-top:1px solid var(--bd);border-bottom:0;box-shadow:0 -6px 18px rgba(0,0,0,.12);justify-content:space-between}
+  .nw2:not(.leyendo) .der{display:none}
+  .nw2:not(.leyendo) .izq{max-height:none;border-bottom:0}
+  .nw2 .navn .btn{height:40px;padding:0 14px}
+  .solo-movil{display:inline-flex}
+}
 @media (max-width:820px){ .nw2{grid-template-columns:1fr;height:auto} .nw2 .izq{border-right:0;border-bottom:1px solid var(--bd);max-height:340px} .nw2 .der{padding:14px} }
 
 /* Selector de días dentro del título de un bloque de Inicio */

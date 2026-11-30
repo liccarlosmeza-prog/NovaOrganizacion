@@ -12,7 +12,7 @@ const UI = {
   rec: { q: '' }, cum: { q: '', rel: '' }, pap: { tipo: '', q: '' },
   notas: { f: 'todas', id: null, q: '' },
   acc: { f: 'todos', q: '', sel: new Set() },
-  not: { f: 'sinleer', tema: '', tipo: '', q: '', id: null },
+  not: { f: 'sinleer', tema: '', tipo: '', q: '', id: null, leer: false },
   aj: { tab: 'apariencia' }
 };
 

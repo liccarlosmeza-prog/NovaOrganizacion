@@ -595,3 +595,15 @@ Pruebas: `pruebas/dictado.js` ampliada (formulario sigue abierto, reanudación, 
 
 ### Ajuste v0.14.2
 El usuario confirmó que el dictado ya funciona en Chrome. En Notas aparecían dos micrófonos (título y texto) y parecía duplicado: se quitó el del título; queda uno por nota, en el texto. Sin cambios de seguridad ni de conexiones. Pruebas: `dictado.js` (un micrófono por nota) y `ataque.js`: correctas.
+
+## 24. Pasar entre noticias sin desplazarse (v0.15)
+
+**Cambio:** barra **‹ Anterior · n de N · Siguiente ›** en la lectura de Noticias. En el teléfono, al tocar una noticia se abre en modo lectura (sin la lista arriba) con la barra fija abajo y **☰ Lista** para volver; también se cambia de noticia deslizando el dedo. En computadora la barra va arriba de la lectura y funcionan las flechas ← → (y j/k) del teclado. Al pasar, la noticia se marca leída; las abiertas en la sesión siguen en «Sin leer» para poder volver con «Anterior».
+
+**Conexiones externas:** sin cambios. **Riesgos:** ninguno nuevo; no hay entradas nuevas (los atajos de teclado se ignoran mientras se escribe en un campo o hay una ventana abierta). Los textos siguen escapados.
+
+**Pruebas:** `node pruebas/noticias-movil.js` (nueva: iPhone 13 emulado — lista sola, modo lectura con barra fija visible, siguiente, deslizar en ambos sentidos, volver a la lista; computadora — flechas, barra no fija, aviso al final). Regresión: `noticias.js`, `sincronizacion.js`, `ambitos.js`, `dictado.js`, `ataque.js`. **No verificado:** gestos en un teléfono físico.
+
+| Fecha | Cambio | Validación automática | Pasada adversarial |
+|---|---|---|---|
+| 2026-11-30 | v0.15 — navegación anterior/siguiente en Noticias (móvil y computadora) | APTO | Sin ejecución de código; 0 conexiones externas |

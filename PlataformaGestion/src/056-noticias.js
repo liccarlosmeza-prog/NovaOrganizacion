@@ -88,7 +88,35 @@ const Noticias = {
   },
 
   /* ---------- Acciones ---------- */
-  abrir(id) { const n = por('noticias', id); if (!n) return; UI.not.id = id; if (!n.leida) { n.leida = true; guardar(); } App.pintar(); },
+  abrir(id) {
+    const n = por('noticias', id); if (!n) return; UI.not.id = id; UI.not.leer = true; Noticias._vistas.add(id);
+    if (!n.leida) { n.leida = true; guardar(); }
+    App.pintar(); const d = $('.nw2 .der'); if (d) d.scrollTop = 0;
+    if (window.matchMedia('(max-width: 820px)').matches) { const w = $('.nw2'); if (w) w.scrollIntoView({ block: 'start' }); }
+  },
+  /** Noticias abiertas en esta sesión: siguen en «Sin leer» para poder volver con «Anterior». */
+  _vistas: new Set(),
+  /** Pasar a la noticia anterior (-1) o siguiente (+1) de la lista visible, sin desplazarse por la pantalla. */
+  mover(d) {
+    const l = this.visibles(), i = l.findIndex(x => x.id === UI.not.id), sig = l[i + d];
+    if (sig) return this.abrir(sig.id);
+    toast(d > 0 ? (S.noticias.some(n => n.leida && !n.guardada) ? 'Ya no hay más noticias. Puedes depurar las leídas.' : 'Ya no hay más noticias') : 'Estás en la primera noticia');
+  },
+  lista() { UI.not.leer = false; App.pintar(); },
+  /** Flechas del teclado (computadora) y deslizar el dedo (teléfono) en Noticias. */
+  _gestos() {
+    if (this._gOk) return; this._gOk = true;
+    document.addEventListener('keydown', e => {
+      if (App.vista !== 'noticias' || $('#modal').classList.contains('on') || $('#confirma').classList.contains('on') || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+      if (e.key === 'ArrowRight' || e.key === 'j') { e.preventDefault(); this.mover(1); } else if (e.key === 'ArrowLeft' || e.key === 'k') { e.preventDefault(); this.mover(-1); }
+    });
+    let x0 = null, y0 = 0;
+    document.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = e.target.closest && e.target.closest('.nw2 .der') ? t.clientX : null; y0 = t.clientY; }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (x0 == null || App.vista !== 'noticias') return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 70 && Math.abs(dy) < 50) this.mover(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  },
   ambito(id, v) { const n = por('noticias', id); if (!n) return; n.ambito = ambitos().includes(v) ? v : ''; guardar(); App.pintar(); },
   leida(id) { const n = por('noticias', id); if (!n) return; n.leida = !n.leida; guardar(); App.pintar(); },
   guardada(id) { const n = por('noticias', id); if (!n) return; n.guardada = !n.guardada; guardar(); App.pintar(); toast(n.guardada ? 'Guardada para después' : 'Quitada de guardadas'); },
@@ -183,7 +211,7 @@ Al terminar dime cuántos archivos creaste.`;
 
   /* ---------- Lista ---------- */
   visibles() {
-    const u = UI.not, l = S.noticias.filter(n => (u.f === 'todas' || (u.f === 'guardadas' ? n.guardada : (!n.leida || n.id === u.id)))
+    const u = UI.not, l = S.noticias.filter(n => (u.f === 'todas' || (u.f === 'guardadas' ? n.guardada : (!n.leida || n.id === u.id || Noticias._vistas.has(n.id))))
       && Amb.ok(Amb.de('noticias', n)) && (!u.tema || n.tema === u.tema) && (!u.tipo || n.tipo === u.tipo) && coincide(u.q, n.titulo, n.resumen, n.etiquetas, n.consulta, n.tema));
     return l.sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
@@ -214,6 +242,10 @@ Vistas.noticias = () => {
       <span>${punRel(n.relevancia)} ${esc(n.tema)} · ${n.tipo === 'investigacion' ? 'Investigación' : 'Noticia'}${Noticias.fuentes(n)[0] ? ' · ' + esc(Noticias.fuentes(n)[0].medio) : ''} · ${esc(n.fecha.slice(11))}${n.guardada ? ' · ★' : ''}</span></div></div>`;
   }
   const n = por('noticias', u.id), fu = n ? Noticias.fuentes(n) : [];
+  const pos = n ? l.findIndex(x => x.id === n.id) : -1;
+  const nav = n ? `<div class="navn" role="navigation" aria-label="Pasar entre noticias"><button class="btn solo-movil" onclick="Noticias.lista()">☰ Lista</button>
+      <button class="btn" onclick="Noticias.mover(-1)" ${pos <= 0 ? 'disabled' : ''} aria-label="Noticia anterior">‹ Anterior</button><span class="d">${pos + 1} de ${l.length}</span>
+      <button class="btn pri" onclick="Noticias.mover(1)" ${pos >= l.length - 1 ? 'disabled' : ''} aria-label="Noticia siguiente">Siguiente ›</button></div>` : '';
   const lectura = !n ? vacio('Nada que mostrar', u.f === 'sinleer' ? 'Ya leíste todo. Revisa «Todas» o «Guardadas».' : 'No hay noticias con estos filtros.') : `
     <div class="meta"><span class="chip rel-${esc(n.relevancia)}">Relevancia ${esc(n.relevancia)}</span><span>${esc(n.tema)} · ${n.tipo === 'investigacion' ? 'Investigación' : 'Noticia'}</span><span>${esc(fFecha(n.fecha.slice(0, 10)))} ${esc(n.fecha.slice(11))}</span><span class="esp"></span>
       <select onchange="Noticias.ambito('${n.id}',this.value)" aria-label="Ámbito">${ambitos().map(a => `<option ${Amb.de('noticias', n) === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div>
@@ -225,5 +257,6 @@ Vistas.noticias = () => {
     ${n.puntos ? `<b>Puntos clave</b><ul class="pt2">${n.puntos.split('\n').map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
     ${fu.length ? `<div class="fu"><b>Fuentes</b> <span class="d">(se abren en una pestaña nueva)</span>${fu.map(f => f.url ? `<a href="${esc(urlSegura(f.url))}" target="_blank" rel="noopener noreferrer">${esc([f.medio, f.titulo].filter(Boolean).join(' — ') || f.url)} ↗</a>` : `<span class="d" style="display:block;padding:5px 0">${esc([f.medio, f.titulo].filter(Boolean).join(' — '))}</span>`).join('')}</div>` : ''}
     <p class="d" style="margin-top:16px">${n.archivo ? 'Guardada por Claude en tu repositorio privado nova-datos.' : 'Importada desde archivo.'} Verifica en las fuentes antes de actuar.</p>`;
-  return enc + barra + `<div class="nw2"><div class="izq">${lista || `<div style="padding:16px">${vacio('Sin resultados', 'Cambia los filtros.')}</div>`}</div><div class="der">${lectura}</div></div>`;
+  Noticias._gestos();
+  return enc + barra + `<div class="nw2 ${u.leer && n ? 'leyendo' : ''}"><div class="izq">${lista || `<div style="padding:16px">${vacio('Sin resultados', 'Cambia los filtros.')}</div>`}</div><div class="der">${nav}${lectura}</div></div>`;
 };
